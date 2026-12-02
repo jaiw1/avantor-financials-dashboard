@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Financials dashboard (public SEC data) for Avantor</title>
+<meta name="description" content="A one-page, Power BI-style dashboard of Avantor's public quarterly results from its 10-Q and 10-K filings: sales by segment and region, margin trends, and three plain-English insights. Illustrative analyst exercise.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --paper:#ffffff; --ink:#16151a; --ink-2:#55535c; --rule:#dcdae0; --soft:#f4f3f6; --grid:#ecebef; --canvas:#eef0f3;
+  --s1:#2a5d8f; --s2:#d07a2c; --s1b:#a9c3dd; --s2b:#f0c9a3; --us:#2a5d8f; --row:#8fb1d3;
+  --gm:#2a5d8f; --om:#1f6f5c; --gaap:#9a98a0;
+  --pos:#1f6f5c; --neg:#b3321d; --warn:#a16207;
+  --sans:"Instrument Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans)}
+main{max-width:72rem;margin:0 auto;padding:2.5rem 1rem 4rem}
+h1{font-size:1.8rem;font-weight:600;line-height:1.2;margin:0;letter-spacing:-.015em;text-wrap:balance}
+h2{font-size:1.1rem;font-weight:600;margin:2.2rem 0 .3rem;padding-top:1rem;border-top:1.5px solid var(--ink)}
+h3{font-size:.86rem;font-weight:600;margin:0}
+p{margin:.6rem 0 0;max-width:52rem}
+.meta{color:var(--ink-2);font-size:.9rem;margin-top:.4rem}
+.lbl{display:inline-block;margin-top:.9rem;font-family:var(--mono);font-size:.74rem;border:1.5px solid var(--neg);color:var(--neg);border-radius:3px;padding:.15rem .45rem}
+.problem{font-size:1.05rem;margin-top:1rem}
+.cap{font-size:.76rem;color:var(--ink-2)}
+a{color:var(--ink);text-underline-offset:3px}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+
+/* dashboard canvas */
+.dash{margin-top:1.2rem;background:var(--canvas);border-radius:8px;padding:.7rem;border:1px solid var(--rule)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem;background:var(--ink);color:#fff;border-radius:5px;padding:.55rem .8rem}
+.bar b{font-size:.95rem;font-weight:600}
+.bar .src{font-family:var(--mono);font-size:.68rem;color:#c9c7cf}
+.slicers{display:flex;flex-wrap:wrap;gap:.6rem 1rem;margin-top:.6rem;align-items:flex-end}
+.slicer{background:var(--paper);border:1px solid var(--rule);border-radius:5px;padding:.35rem .55rem;min-width:0}
+.slicer span{display:block;font-size:.68rem;color:var(--ink-2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.04em}
+.slicer select{border:0;background:transparent;font-size:.9rem;font-weight:600;padding:.1rem 0;max-width:100%}
+.seg{display:flex;gap:.25rem;margin-top:.15rem}
+.seg button{border:1px solid var(--rule);background:var(--paper);border-radius:3px;padding:.1rem .55rem;font-size:.8rem;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-top:.6rem}
+.kpi{background:var(--paper);border-radius:5px;padding:.6rem .75rem;border:1px solid var(--rule);min-width:0}
+.kpi span{display:block;font-size:.74rem;color:var(--ink-2)}
+.kpi b{display:block;font-size:1.55rem;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;margin-top:.1rem}
+.kpi small{display:block;font-size:.76rem;margin-top:.15rem;font-variant-numeric:tabular-nums}
+.up{color:var(--pos)} .dn{color:var(--neg)} .fl{color:var(--ink-2)}
+.tiles{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:.6rem;margin-top:.6rem}
+.tile{background:var(--paper);border-radius:5px;padding:.65rem .75rem;border:1px solid var(--rule);min-width:0}
+.w7{grid-column:span 7} .w5{grid-column:span 5} .w6{grid-column:span 6} .w12{grid-column:span 12}
+svg{display:block;width:100%;height:auto;margin-top:.35rem}
+svg text{font-family:var(--sans);font-size:11px;fill:var(--ink-2)}
+svg .dk{fill:var(--ink)}
+svg .hit{cursor:pointer}
+.leg{display:flex;flex-wrap:wrap;gap:.2rem .9rem;font-size:.74rem;color:var(--ink-2);margin-top:.3rem}
+.leg i{display:inline-block;width:.75rem;height:.75rem;border-radius:2px;vertical-align:-.1rem;margin-right:.3rem}
+.leg i.ln{height:.18rem;vertical-align:.2rem;border-radius:0}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:.76rem;padding:.35rem .5rem;border-radius:4px;opacity:0;transition:opacity .1s;z-index:5;max-width:16rem}
+.mix{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:.45rem .6rem;align-items:center;margin-top:.6rem;font-size:.8rem}
+.mix .b{display:flex;height:1.4rem;border-radius:3px;overflow:hidden}
+.mix .b div{display:flex;align-items:center;justify-content:center;color:#fff;font-size:.72rem;font-weight:600;white-space:nowrap;overflow:hidden}
+
+.ins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;margin-top:.8rem}
+.icard{border:1.5px solid var(--ink);border-radius:8px;padding:.8rem .9rem}
+.icard .n{font-family:var(--mono);font-size:.74rem;color:var(--ink-2)}
+.icard b{display:block;font-size:1.02rem;line-height:1.3;margin-top:.15rem}
+.icard p{font-size:.88rem;margin-top:.4rem}
+.icard .so{font-size:.82rem;margin-top:.5rem;padding-top:.45rem;border-top:1px solid var(--rule)}
+.icard .num{font-family:var(--mono);font-size:.72rem;color:var(--ink-2);margin-top:.4rem;display:block}
+
+table.u{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+.u th,.u td{padding:.3rem .55rem .3rem 0;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+.u th{font-weight:600;font-size:.72rem;color:var(--ink-2);border-bottom:1px solid var(--ink)}
+.u th:first-child,.u td:first-child{text-align:left}
+.u td.l{text-align:left;white-space:normal}
+.tw{overflow-x:auto}
+details.more{border-top:1px solid var(--rule);max-width:none}
+details.more:last-of-type{border-bottom:1px solid var(--rule)}
+details.more summary{cursor:pointer;font-weight:600;padding:.7rem 0}
+details.more>div{padding:0 0 1rem;font-size:.9rem}
+ul.plain{padding-left:1.1rem;margin:.4rem 0 0} ul.plain li{margin-top:.35rem}
+.first{margin-top:2rem}
+footer{margin-top:2.5rem;color:var(--ink-2);font-size:.84rem}
+footer p{max-width:none}
+@media (max-width:60rem){.w7,.w5,.w6{grid-column:span 12}.ins{grid-template-columns:1fr}}
+@media (max-width:40rem){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi b{font-size:1.25rem}h1{font-size:1.45rem}.dash{padding:.45rem}}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Financials dashboard (public SEC data) for Avantor</h1>
+<p class="meta">Jai Wadhwa · Data / BI analyst role application · December 2026</p>
+<span class="lbl">PUBLIC SEC DATA · Avantor 10-Q and 10-K filings, Q1 2024 – Q3 2026 (latest: 10-Q filed 28 Oct 2026) · illustrative analyst exercise · not Avantor internal work</span>
+
+<p class="problem">A business unit lead wants three answers from the quarterly results without reading a 10-Q: which parts of the business are growing, whether the company keeps more or less of each sales dollar than before, and where in the world the sales come from. This one-page dashboard shows those three things from Avantor's own SEC filings, then sums them up in three plain-English points.</p>
+
+<div class="dash" id="dash">
+  <div class="bar"><b>Avantor · quarterly results</b><span class="src" id="srcline"></span></div>
+  <div class="slicers">
+    <div class="slicer"><span>Quarter</span><select id="q" aria-label="Quarter"></select></div>
+    <div class="slicer"><span>Segment view</span><div class="seg" id="basis"></div></div>
+    <div class="slicer"><span>Margin lines</span><div class="seg" id="gaapT"></div></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="tiles">
+    <div class="tile w7">
+      <h3>Net sales by segment ($M)</h3>
+      <svg id="segC" viewBox="0 0 560 230" role="img" aria-label="Net sales by segment per quarter"></svg>
+      <div class="leg" id="segL"></div>
+      <p class="cap" id="segNote"></p>
+    </div>
+    <div class="tile w5">
+      <h3>Share of sales vs share of segment profit · <span id="mixQ"></span></h3>
+      <div class="mix" id="mix"></div>
+      <h3 style="margin-top:1rem">Segment adjusted operating margin</h3>
+      <svg id="segM" viewBox="0 0 420 170" role="img" aria-label="Segment adjusted operating margin per quarter"></svg>
+    </div>
+    <div class="tile w7">
+      <h3>Margin trend (% of net sales)</h3>
+      <svg id="marC" viewBox="0 0 560 230" role="img" aria-label="Gross margin and adjusted operating margin per quarter"></svg>
+      <div class="leg" id="marL"></div>
+      <p class="cap" id="marNote"></p>
+    </div>
+    <div class="tile w5">
+      <h3>Net sales by region, full year ($M)</h3>
+      <svg id="regC" viewBox="0 0 420 220" role="img" aria-label="Annual net sales, United States vs rest of world"></svg>
+      <div class="leg"><span><i style="background:var(--us)"></i>United States</span><span><i style="background:var(--row)"></i>Rest of world</span></div>
+      <p class="cap">Annual only. Avantor's 10-Qs don't split sales by region; the 10-K gives United States vs all other countries.</p>
+    </div>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<h2>Three things to know</h2>
+<p class="cap">Written for a business unit lead. Each point uses the latest quarter (Q3 2026) unless it says otherwise.</p>
+<div class="ins" id="ins"></div>
+
+<div class="first">
+<details class="more">
+  <summary>Data table</summary>
+  <div><div class="tw"><table class="u" id="tbl"></table></div></div>
+</details>
+<details class="more">
+  <summary>Sources and method</summary>
+  <div>
+    <ul class="plain">
+      <li>All figures come from the inline XBRL in Avantor's quarterly (10-Q) and annual (10-K) filings on SEC EDGAR, $ millions. Filings used: <span id="flist"></span>.</li>
+      <li>Q1–Q3 values are the three-month columns of each 10-Q. Q4 values aren't filed on their own, so Q4 = full year (10-K) minus the first nine months (Q3 10-Q).</li>
+      <li>Where a later filing restates a period, the later filing wins. The 2026 10-Qs recast 2025 quarters into the new segments (VWR Distribution &amp; Services; Bioscience &amp; Medtech Products). Q4 2025 was not recast in a 10-Q, so the current segment view skips it. The prior view shows the 2024–2025 segments (Laboratory Solutions; Bioscience Production).</li>
+      <li>Adjusted operating income is Avantor's segment profit measure, as reported in the segment note. It excludes amortisation, impairments, gains on business sales and other items, so it is steadier than GAAP operating income. GAAP is shown as an option for comparison.</li>
+      <li>Every segment total ties to consolidated net sales, and segment profit plus corporate costs ties to the reported adjusted operating income. The parsing script and build script are in the <a href="https://github.com/jaiw1/avantor-financials-dashboard">repository</a>.</li>
+    </ul>
+  </div>
+</details>
+<details class="more">
+  <summary>Limits</summary>
+  <div><ul class="plain">
+    <li>These figures are as reported. They aren't adjusted for currency or for the Clinical Services business Avantor sold in October 2024, which sat in Laboratory Solutions, so some of the 2024-to-2025 decline in that segment is the sale rather than lower demand. Avantor's earnings releases give organic growth figures. I used SEC filings only.</li>
+    <li>Region is annual and only US vs rest of world, so it can't show a quarterly trend or a European / Asian split.</li>
+    <li>I built this in HTML to match a Power BI one-pager (slicers, cards, linked visuals). In Power BI the same data model would be a quarter dimension, a segment dimension with a basis flag, and measures for margin and year-on-year change.</li>
+  </ul></div>
+</details>
+</div>
+
+<footer>
+  <p>Illustrative analyst exercise on public SEC filings. Not Avantor's internal data or work, and not investment advice.</p>
+  <p>Jai Wadhwa · <a href="mailto:jai.w8a@gmail.com">jai.w8a@gmail.com</a> · <a href="https://www.linkedin.com/in/jai-wadhwa-8a0b631ba">LinkedIn</a></p>
+</footer>
+</main>
+
+<script>
+const D = {"quarters":["2024-03-31","2024-06-30","2024-09-30","2024-12-31","2025-03-31","2025-06-30","2025-09-30","2025-12-31","2026-03-31","2026-06-30","2026-09-30"],"labels":{"2024-03-31":"Q1 2024","2024-06-30":"Q2 2024","2024-09-30":"Q3 2024","2024-12-31":"Q4 2024","2025-03-31":"Q1 2025","2025-06-30":"Q2 2025","2025-09-30":"Q3 2025","2025-12-31":"Q4 2025","2026-03-31":"Q1 2026","2026-06-30":"Q2 2026","2026-09-30":"Q3 2026"},"cons":{"sales":{"2024-03-31":1679.8,"2024-06-30":1702.8,"2024-09-30":1714.4,"2024-12-31":1686.6,"2025-03-31":1581.4,"2025-06-30":1683.4,"2025-09-30":1623.8,"2025-12-31":1663.6,"2026-03-31":1581.4,"2026-06-30":1692.3,"2026-09-30":1698.3},"sales_src":{"2024-03-31":"avtr-20250331.htm","2024-06-30":"avtr-20250630.htm","2024-09-30":"avtr-20250930.htm","2024-12-31":"avtr-20251231.htm minus 9M","2025-03-31":"avtr-20260331.htm","2025-06-30":"avtr-20260630.htm","2025-09-30":"avtr-20260930.htm","2025-12-31":"avtr-20251231.htm minus 9M","2026-03-31":"avtr-20260331.htm","2026-06-30":"avtr-20260630.htm","2026-09-30":"avtr-20260930.htm"},"gross":{"2024-03-31":570.5,"2024-06-30":581.5,"2024-09-30":564.4,"2024-12-31":562.9,"2025-03-31":534.9,"2025-06-30":554.1,"2025-09-30":526.5,"2025-12-31":523.9,"2026-03-31":500.7,"2026-06-30":537.0,"2026-09-30":534.8},"gross_src":{"2024-03-31":"avtr-20250331.htm","2024-06-30":"avtr-20250630.htm","2024-09-30":"avtr-20250930.htm","2024-12-31":"avtr-20251231.htm minus 9M","2025-03-31":"avtr-20260331.htm","2025-06-30":"avtr-20260630.htm","2025-09-30":"avtr-20260930.htm","2025-12-31":"avtr-20251231.htm minus 9M","2026-03-31":"avtr-20260331.htm","2026-06-30":"avtr-20260630.htm","2026-09-30":"avtr-20260930.htm"},"op":{"2024-03-31":146.3,"2024-06-30":175.8,"2024-09-30":124.6,"2024-12-31":638.1,"2025-03-31":147.4,"2025-06-30":128.8,"2025-09-30":-648.8,"2025-12-31":126.4,"2026-03-31":99.5,"2026-06-30":121.8,"2026-09-30":139.5},"op_src":{"2024-03-31":"avtr-20250331.htm","2024-06-30":"avtr-20250630.htm","2024-09-30":"avtr-20250930.htm","2024-12-31":"avtr-20251231.htm minus 9M","2025-03-31":"avtr-20260331.htm","2025-06-30":"avtr-20260630.htm","2025-09-30":"avtr-20260930.htm","2025-12-31":"avtr-20251231.htm minus 9M","2026-03-31":"avtr-20260331.htm","2026-06-30":"avtr-20260630.htm","2026-09-30":"avtr-20260930.htm"},"adjop":{"2024-03-31":258.4,"2024-06-30":277.2,"2024-09-30":274.8,"2024-12-31":279.3,"2025-03-31":242.8,"2025-06-30":252.2,"2025-09-30":237.3,"2025-12-31":225.5,"2026-03-31":190.6,"2026-06-30":225.1,"2026-09-30":227.6},"adjop_src":{"2024-03-31":"avtr-20250331.htm","2024-06-30":"avtr-20250630.htm","2024-09-30":"avtr-20250930.htm","2024-12-31":"avtr-20251231.htm minus 9M","2025-03-31":"avtr-20260331.htm","2025-06-30":"avtr-20260630.htm","2025-09-30":"avtr-20260930.htm","2025-12-31":"avtr-20251231.htm minus 9M","2026-03-31":"avtr-20260331.htm","2026-06-30":"avtr-20260630.htm","2026-09-30":"avtr-20260930.htm"}},"segs":{"current":{"note":"Segments as reported from 2026: VWR Distribution & Services and Bioscience & Medtech Products. The 2026 10-Qs recast 2025 quarters on this basis; Q4 2025 was not recast in a 10-Q, so it is left out.","names":["VWR Distribution & Services","Bioscience & Medtech Products"],"sales":[{"2025-03-31":1155.0,"2025-06-30":1207.5,"2025-09-30":1175.0,"2026-03-31":1150.0,"2026-06-30":1240.5,"2026-09-30":1233.8},{"2025-03-31":426.4,"2025-06-30":475.9,"2025-09-30":448.8,"2026-03-31":431.4,"2026-06-30":451.8,"2026-09-30":464.5}],"adjop":[{"2025-03-31":147.9,"2025-06-30":141.6,"2025-09-30":132.0,"2026-03-31":105.4,"2026-06-30":126.4,"2026-09-30":119.4},{"2025-03-31":114.5,"2025-06-30":131.4,"2025-09-30":119.3,"2026-03-31":102.7,"2026-06-30":117.6,"2026-09-30":123.4}]},"prior":{"note":"Segments as reported in 2024 and 2025: Laboratory Solutions and Bioscience Production. Q4 values are full year (10-K) minus Q1\u2013Q3.","names":["Laboratory Solutions","Bioscience Production"],"sales":[{"2024-03-31":1157.1,"2024-06-30":1155.7,"2024-09-30":1171.5,"2024-12-31":1125.8,"2025-03-31":1065.0,"2025-06-30":1122.1,"2025-09-30":1096.5,"2025-12-31":1116.1},{"2024-03-31":522.7,"2024-06-30":547.1,"2024-09-30":542.9,"2024-12-31":560.8,"2025-03-31":516.4,"2025-06-30":561.3,"2025-09-30":527.3,"2025-12-31":547.5}],"adjop":[{"2024-03-31":148.2,"2024-06-30":150.9,"2024-09-30":151.5,"2024-12-31":147.4,"2025-03-31":139.0,"2025-06-30":133.3,"2025-09-30":123.6,"2025-12-31":114.5},{"2024-03-31":126.9,"2024-06-30":144.0,"2024-09-30":138.1,"2024-12-31":149.2,"2025-03-31":123.4,"2025-06-30":139.7,"2025-09-30":127.7,"2025-12-31":127.0}]}},"region":{"2022":{"United States":4278.1,"Rest of world":3234.3},"2023":{"United States":3705.2,"Rest of world":3262.0},"2024":{"United States":3549.6,"Rest of world":3234.0},"2025":{"United States":3279.7,"Rest of world":3272.5}},"filings":{"avtr-20240331.htm":"20240331","avtr-20240630.htm":"20240630","avtr-20240930.htm":"20240930","avtr-20241231.htm":"20241231","avtr-20250331.htm":"20250331","avtr-20250630.htm":"20250630","avtr-20250930.htm":"20250930","avtr-20251231.htm":"20251231","avtr-20260331.htm":"20260331","avtr-20260630.htm":"20260630","avtr-20260930.htm":"20260930"},"links":[{"form":"10-Q","period":"Q1 2024","filed":"2024-04-26","url":"https://www.sec.gov/Archives/edgar/data/1722482/000172248224000102/avtr-20240331.htm"},{"form":"10-Q","period":"Q2 2024","filed":"2024-07-26","url":"https://www.sec.gov/Archives/edgar/data/1722482/000172248224000145/avtr-20240630.htm"},{"form":"10-Q","period":"Q3 2024","filed":"2024-10-25","url":"https://www.sec.gov/Archives/edgar/data/1722482/000172248224000163/avtr-20240930.htm"},{"form":"10-K","period":"FY 2024","filed":"2025-02-07","url":"https://www.sec.gov/Archives/edgar/data/1722482/000172248225000015/avtr-20241231.htm"},{"form":"10-Q","period":"Q1 2025","filed":"2025-04-25","url":"https://www.sec.gov/Archives/edgar/data/1722482/000172248225000080/avtr-20250331.htm"},{"form":"10-Q","period":"Q2 2025","filed":"2025-08-01","url":"https://www.sec.gov/Archives/edgar/data/1722482/000172248225000190/avtr-20250630.htm"},{"form":"10-Q","period":"Q3 2025","filed":"2025-10-29","url":"https://www.sec.gov/Archives/edgar/data/1722482/000162828025046936/avtr-20250930.htm"},{"form":"10-K","period":"FY 2025","filed":"2026-02-11","url":"https://www.sec.gov/Archives/edgar/data/1722482/000162828026007118/avtr-20251231.htm"},{"form":"10-Q","period":"Q1 2026","filed":"2026-04-29","url":"https://www.sec.gov/Archives/edgar/data/1722482/000162828026028141/avtr-20260331.htm"},{"form":"10-Q","period":"Q2 2026","filed":"2026-07-29","url":"https://www.sec.gov/Archives/edgar/data/1722482/000162828026050415/avtr-20260630.htm"},{"form":"10-Q","period":"Q3 2026","filed":"2026-10-28","url":"https://www.sec.gov/Archives/edgar/data/1722482/000162828026067751/avtr-20260930.htm"}]};
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+function el(tag, attrs, parent, text){
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const Q = D.quarters, LAB = D.labels, C = D.cons;
+const short = e => LAB[e].replace(' 20', " '");
+const usd = v => '$' + Math.round(v).toLocaleString('en-US') + 'M';
+const usdB = v => '$' + (v / 1000).toFixed(2) + 'B';
+const pc = v => (v * 100).toFixed(1) + '%';
+const S = {q:Q[Q.length - 1], basis:'current', gaap:false};
+const prevYear = e => (+e.slice(0, 4) - 1) + e.slice(4);
+
+// tooltip
+const tip = $('tip');
+function hover(node, html){
+  node.addEventListener('mousemove', ev => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(ev.clientX + 12, innerWidth - 270) + 'px'; tip.style.top = (ev.clientY + 12) + 'px'; });
+  node.addEventListener('mouseleave', () => tip.style.opacity = 0);
+}
+function vw(svg, wide, narrow, h){ const W = svg.clientWidth && svg.clientWidth < 420 ? narrow : wide; svg.setAttribute('viewBox', '0 0 ' + W + ' ' + h); return W; }
+
+// ---------- slicers ----------
+function slicers(){
+  const sel = $('q'); sel.innerHTML = Q.slice().reverse().map(e => '<option value="' + e + '">' + LAB[e] + '</option>').join(''); sel.value = S.q;
+  sel.onchange = () => { S.q = sel.value; if (!segAt(S.basis, S.q)) S.basis = segAt('current', S.q) ? 'current' : 'prior'; render(); };
+  btns($('basis'), [['current', '2026 segments'], ['prior', '2024–25 segments']], () => S.basis, v => { S.basis = v; render(); });
+  btns($('gaapT'), [['adj', 'Adjusted'], ['gaap', '+ GAAP']], () => S.gaap ? 'gaap' : 'adj', v => { S.gaap = v === 'gaap'; render(); });
+}
+function btns(box, list, cur, pick){
+  box.innerHTML = '';
+  list.forEach(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(cur() === v)); b.onclick = () => pick(v); box.appendChild(b); });
+}
+const segAt = (basis, e) => D.segs[basis].sales[0][e] != null;
+
+// ---------- KPIs ----------
+function kpis(){
+  const e = S.q, p = prevYear(e), has = C.sales[p] != null;
+  const s = C.sales[e], gm = C.gross[e] / s, om = C.adjop[e] / s;
+  const chg = (a, b, fmt) => b == null ? '<small class="fl">no prior-year quarter in this set</small>' : '<small class="' + (a > b ? 'up' : a < b ? 'dn' : 'fl') + '">' + fmt(a, b) + ' vs ' + LAB[p] + '</small>';
+  const pctChg = (a, b) => (a >= b ? '+' : '−') + Math.abs((a / b - 1) * 100).toFixed(1) + '%';
+  const bps = (a, b) => (a >= b ? '+' : '−') + Math.abs(Math.round((a - b) * 10000)) + ' bps';
+  const gop = C.op[e];
+  $('kpis').innerHTML =
+    '<div class="kpi"><span>Net sales · ' + LAB[e] + '</span><b>' + usdB(s) + '</b>' + chg(s, has ? C.sales[p] : null, pctChg) + '</div>' +
+    '<div class="kpi"><span>Gross margin</span><b>' + pc(gm) + '</b>' + chg(gm, has ? C.gross[p] / C.sales[p] : null, bps) + '</div>' +
+    '<div class="kpi"><span>Adjusted operating margin</span><b>' + pc(om) + '</b>' + chg(om, has ? C.adjop[p] / C.sales[p] : null, bps) + '</div>' +
+    '<div class="kpi"><span>GAAP operating income</span><b>' + (gop < 0 ? '−' : '') + usd(Math.abs(gop)) + '</b><small class="fl">' + gaapNote(e) + '</small></div>';
+}
+function gaapNote(e){
+  if (e === '2024-12-31') return 'includes the gain on selling Clinical Services';
+  if (e === '2025-09-30') return 'includes a goodwill impairment';
+  return pc(C.op[e] / C.sales[e]) + ' of sales';
+}
+
+// ---------- segment sales (stacked columns) ----------
+function segChart(){
+  const B = D.segs[S.basis], svg = $('segC'); svg.innerHTML = '';
+  const W = vw(svg, 560, 380, 230), L = 44, R = W - 8, T = 14, Bt = 196;
+  const qs = Q.filter(e => B.sales[0][e] != null);
+  const tot = qs.map(e => B.sales[0][e] + B.sales[1][e]), mx = Math.ceil(Math.max(...tot) / 500) * 500;
+  const Y = v => Bt - v / mx * (Bt - T);
+  for (let v = 0; v <= mx; v += 500){ el('line', {x1:L, x2:R, y1:Y(v), y2:Y(v), stroke:'var(--grid)'}, svg); el('text', {x:L - 5, y:Y(v) + 4, 'text-anchor':'end'}, svg, v.toLocaleString('en-US')); }
+  const bw = (R - L) / qs.length, w = Math.min(46, bw * .62);
+  qs.forEach((e, i) => {
+    const x = L + i * bw + (bw - w) / 2, a = B.sales[0][e], b = B.sales[1][e], on = e === S.q;
+    const g = el('g', {class:'hit'}, svg);
+    el('rect', {x, y:Y(a), width:w, height:Bt - Y(a), fill:on ? 'var(--s1)' : 'var(--s1b)'}, g);
+    el('rect', {x, y:Y(a + b), width:w, height:Y(a) - Y(a + b), fill:on ? 'var(--s2)' : 'var(--s2b)'}, g);
+    el('text', {x:x + w / 2, y:Y(a + b) - 4, 'text-anchor':'middle', class:on ? 'dk' : ''}, g, (a + b).toLocaleString('en-US', {maximumFractionDigits:0}));
+    el('text', {x:x + w / 2, y:Bt + 14, 'text-anchor':'middle', class:on ? 'dk' : ''}, g, short(e));
+    hover(g, '<b>' + LAB[e] + '</b><br>' + B.names[0] + ': ' + usd(a) + '<br>' + B.names[1] + ': ' + usd(b) + '<br>Total: ' + usd(a + b));
+    g.addEventListener('click', () => { S.q = e; $('q').value = e; render(); });
+  });
+  $('segL').innerHTML = B.names.map((n, i) => '<span><i style="background:var(--s' + (i + 1) + ')"></i>' + n + '</span>').join('');
+  $('segNote').textContent = B.note + ' Click a column to select that quarter.';
+}
+function mixPanel(){
+  const B = D.segs[S.basis], e = segAt(S.basis, S.q) ? S.q : Q.filter(x => B.sales[0][x] != null).slice(-1)[0];
+  const s = [B.sales[0][e], B.sales[1][e]], p = [B.adjop[0][e], B.adjop[1][e]];
+  const ss = s[0] + s[1], ps = p[0] + p[1];
+  $('mixQ').textContent = LAB[e];
+  const row = (lab, v, t) => '<span>' + lab + '</span><div class="b">' + v.map((x, i) => '<div style="width:' + (x / t * 100) + '%;background:var(--s' + (i + 1) + ')">' + Math.round(x / t * 100) + '%</div>').join('') + '</div>';
+  $('mix').innerHTML = row('Net sales', s, ss) + row('Segment profit', p, ps);
+  // segment margin lines
+  const svg = $('segM'); svg.innerHTML = '';
+  const W = vw(svg, 420, 380, 170), L = 34, R = W - 44, T = 10, Bt = 140;
+  const qs = Q.filter(x => B.sales[0][x] != null);
+  const m = [0, 1].map(i => qs.map(x => B.adjop[i][x] / B.sales[i][x]));
+  const lo = 0, hi = Math.ceil(Math.max(...m.flat()) * 20) / 20 + .02;
+  const X = i => L + (qs.length === 1 ? 0 : i / (qs.length - 1)) * (R - L), Y = v => Bt - (v - lo) / (hi - lo) * (Bt - T);
+  for (let v = 0; v <= hi + 1e-9; v += .1){ el('line', {x1:L, x2:R, y1:Y(v), y2:Y(v), stroke:'var(--grid)'}, svg); el('text', {x:L - 5, y:Y(v) + 4, 'text-anchor':'end'}, svg, Math.round(v * 100) + '%'); }
+  qs.forEach((x, i) => { if (i % (qs.length > 6 ? 2 : 1) === 0 || x === e) el('text', {x:X(i), y:Bt + 14, 'text-anchor':'middle', class:x === e ? 'dk' : ''}, svg, short(x)); });
+  m.forEach((arr, k) => {
+    el('polyline', {points:arr.map((v, i) => X(i) + ',' + Y(v)).join(' '), fill:'none', stroke:'var(--s' + (k + 1) + ')', 'stroke-width':2.2}, svg);
+    arr.forEach((v, i) => { const c = el('circle', {cx:X(i), cy:Y(v), r:qs[i] === e ? 4.5 : 3, fill:'var(--s' + (k + 1) + ')', class:'hit'}, svg); hover(c, '<b>' + B.names[k] + ' · ' + LAB[qs[i]] + '</b><br>Adjusted operating margin ' + pc(v)); });
+    el('text', {x:R + 5, y:Y(arr[arr.length - 1]) + 4, class:'dk'}, svg, pc(arr[arr.length - 1]));
+  });
+}
+
+// ---------- margin trend ----------
+function marginChart(){
+  const svg = $('marC'); svg.innerHTML = '';
+  const W = vw(svg, 560, 380, 230), L = 34, R = W - 40, T = 12, Bt = 196;
+  const gm = Q.map(e => C.gross[e] / C.sales[e]), om = Q.map(e => C.adjop[e] / C.sales[e]), gp = Q.map(e => C.op[e] / C.sales[e]);
+  const lo = S.gaap ? -.45 : 0, hi = .4;
+  const X = i => L + i / (Q.length - 1) * (R - L), Y = v => Bt - (v - lo) / (hi - lo) * (Bt - T);
+  for (let v = lo; v <= hi + 1e-9; v += .1){ el('line', {x1:L, x2:R, y1:Y(v), y2:Y(v), stroke:Math.abs(v) < 1e-9 ? 'var(--ink-2)' : 'var(--grid)'}, svg); el('text', {x:L - 5, y:Y(v) + 4, 'text-anchor':'end'}, svg, Math.round(v * 100) + '%'); }
+  const si = Q.indexOf(S.q);
+  el('line', {x1:X(si), x2:X(si), y1:T, y2:Bt, stroke:'var(--rule)', 'stroke-dasharray':'3 3'}, svg);
+  Q.forEach((e, i) => { if (i % 2 === 0 || i === si) el('text', {x:X(i), y:Bt + 14, 'text-anchor':'middle', class:i === si ? 'dk' : ''}, svg, short(e)); });
+  const line = (arr, col, lab, dash) => {
+    el('polyline', {points:arr.map((v, i) => X(i) + ',' + Y(v)).join(' '), fill:'none', stroke:col, 'stroke-width':2.2, 'stroke-dasharray':dash || ''}, svg);
+    arr.forEach((v, i) => { const c = el('circle', {cx:X(i), cy:Y(v), r:i === si ? 4.5 : 3, fill:col, class:'hit'}, svg); hover(c, '<b>' + LAB[Q[i]] + '</b><br>' + lab + ': ' + pc(v)); c.addEventListener('click', () => { S.q = Q[i]; $('q').value = Q[i]; render(); }); });
+    el('text', {x:R + 5, y:Y(arr[arr.length - 1]) + 4, class:'dk'}, svg, pc(arr[arr.length - 1]));
+  };
+  line(gm, 'var(--gm)', 'Gross margin'); line(om, 'var(--om)', 'Adjusted operating margin');
+  if (S.gaap) line(gp, 'var(--gaap)', 'GAAP operating margin', '4 3');
+  $('marL').innerHTML = '<span><i class="ln" style="background:var(--gm)"></i>Gross margin</span><span><i class="ln" style="background:var(--om)"></i>Adjusted operating margin</span>' + (S.gaap ? '<span><i class="ln" style="background:var(--gaap)"></i>GAAP operating margin</span>' : '');
+  $('marNote').textContent = S.gaap ? 'GAAP margin jumps in Q4 2024 (gain on selling Clinical Services) and drops in Q3 2025 (goodwill impairment). Those one-offs are why the adjusted line is the better guide to the trend.'
+    : 'Gross margin: what is left after the cost of the products sold. Adjusted operating margin: what is left after running the business too, before one-off items.';
+}
+
+// ---------- region ----------
+function regionChart(){
+  const svg = $('regC'); svg.innerHTML = '';
+  const W = vw(svg, 420, 380, 220), L = 40, R = W - 8, T = 16, Bt = 186;
+  const yrs = Object.keys(D.region), mx = 8000, Y = v => Bt - v / mx * (Bt - T);
+  for (let v = 0; v <= mx; v += 2000){ el('line', {x1:L, x2:R, y1:Y(v), y2:Y(v), stroke:'var(--grid)'}, svg); el('text', {x:L - 5, y:Y(v) + 4, 'text-anchor':'end'}, svg, v.toLocaleString('en-US')); }
+  const bw = (R - L) / yrs.length, w = Math.min(54, bw * .6);
+  yrs.forEach((y, i) => {
+    const r = D.region[y], us = r['United States'], ot = r['Rest of world'], x = L + i * bw + (bw - w) / 2, g = el('g', {class:'hit'}, svg);
+    el('rect', {x, y:Y(us), width:w, height:Bt - Y(us), fill:'var(--us)'}, g);
+    el('rect', {x, y:Y(us + ot), width:w, height:Y(us) - Y(us + ot), fill:'var(--row)'}, g);
+    el('text', {x:x + w / 2, y:Y(us) + (Bt - Y(us)) / 2 + 4, 'text-anchor':'middle', style:'fill:#fff;font-weight:600'}, g, Math.round(us / (us + ot) * 100) + '%');
+    el('text', {x:x + w / 2, y:Y(us + ot) - 4, 'text-anchor':'middle', class:'dk'}, g, ((us + ot) / 1000).toFixed(2) + 'B');
+    el('text', {x:x + w / 2, y:Bt + 14, 'text-anchor':'middle'}, g, 'FY ' + y);
+    hover(g, '<b>FY ' + y + '</b><br>United States: ' + usd(us) + '<br>Rest of world: ' + usd(ot));
+  });
+}
+
+// ---------- insights (computed from data) ----------
+function insights(){
+  const e = Q[Q.length - 1], p = prevYear(e), p2 = prevYear(p);
+  const om = x => C.adjop[x] / C.sales[x], gm = x => C.gross[x] / C.sales[x];
+  const sg = (s => (s - 1) * 100)(C.sales[e] / C.sales[p]);
+  const B = D.segs.current, vwrM = x => B.adjop[0][x] / B.sales[0][x], bioM = x => B.adjop[1][x] / B.sales[1][x];
+  const bioSalesShare = B.sales[1][e] / (B.sales[0][e] + B.sales[1][e]), bioProfShare = B.adjop[1][e] / (B.adjop[0][e] + B.adjop[1][e]);
+  const r = D.region, us22 = r['2022']['United States'], us25 = r['2025']['United States'], ot22 = r['2022']['Rest of world'], ot25 = r['2025']['Rest of world'];
+  const I = [
+    ['Sales are growing again, but each dollar of sales earns less.',
+     'Sales in ' + LAB[e] + ' were ' + usdB(C.sales[e]) + ', up ' + sg.toFixed(1) + '% on a year earlier. Profit has not kept pace: out of every $100 of sales, the business now keeps about $' + (om(e) * 100).toFixed(0) + ' after running costs, down from about $' + (om(p2) * 100).toFixed(0) + ' two years ago. Part of the squeeze is at the product level: gross margin, what is left after the cost of the goods, is ' + pc(gm(e)) + ', down from ' + pc(gm(p2)) + '.',
+     'Growth on its own won’t fix profit. Pricing and cost discipline matter as much as volume.',
+     'Adj. operating margin ' + pc(om(p2)) + ' (' + LAB[p2] + ') → ' + pc(om(e)) + ' (' + LAB[e] + ')'],
+    ['The distribution business is where margin is slipping.',
+     'VWR Distribution & Services sells ' + Math.round((1 - bioSalesShare) * 100) + '% of the total, and its sales grew ' + ((B.sales[0][e] / B.sales[0][p] - 1) * 100).toFixed(1) + '% on a year earlier. But it kept ' + pc(vwrM(e)) + ' of sales as profit, against ' + pc(vwrM(p)) + ' a year ago. Bioscience & Medtech Products held steady at ' + pc(bioM(e)) + '. It is the smaller segment, about ' + Math.round(bioSalesShare * 100) + '% of sales, yet it earns ' + Math.round(bioProfShare * 100) + '% of segment profit.',
+     'Look at cost-to-serve and pricing in distribution first. Protect the higher-margin product business.',
+     'VWR margin ' + pc(vwrM(p)) + ' → ' + pc(vwrM(e)) + '; Bioscience ' + pc(bioM(p)) + ' → ' + pc(bioM(e))],
+    ['US sales have shrunk; the rest of the world is holding steady.',
+     'Full-year US sales fell from ' + usdB(us22) + ' in 2022 to ' + usdB(us25) + ' in 2025, down ' + Math.round((1 - us25 / us22) * 100) + '%. Sales outside the US stayed at about $' + (ot25 / 1000).toFixed(1) + 'B over the same period. The two are now roughly equal, so what happens outside the US matters as much as the home market.',
+     'Ask for a quarterly regional breakdown internally, because the public filings only show this once a year.',
+     'US share of sales ' + Math.round(us22 / (us22 + ot22) * 100) + '% (FY 2022) → ' + Math.round(us25 / (us25 + ot25) * 100) + '% (FY 2025)']
+  ];
+  $('ins').innerHTML = I.map((x, i) => '<div class="icard"><span class="n">' + (i + 1) + ' of 3</span><b>' + x[0] + '</b><p>' + x[1] + '</p><p class="so"><b style="display:inline;font-size:inherit">So what:</b> ' + x[2] + '</p><span class="num">' + x[3] + '</span></div>').join('');
+}
+
+// ---------- table ----------
+function table(){
+  const cur = D.segs.current, pri = D.segs.prior, f = v => v == null ? '—' : v.toLocaleString('en-US', {minimumFractionDigits:1, maximumFractionDigits:1});
+  let h = '<thead><tr><th>Quarter</th><th>Net sales</th><th>Gross profit</th><th>Gross margin</th><th>Adj. op. income</th><th>Adj. op. margin</th><th>GAAP op. income</th><th>' + pri.names[0] + '</th><th>' + pri.names[1] + '</th><th>' + cur.names[0] + '</th><th>' + cur.names[1] + '</th><th>Source</th></tr></thead><tbody>';
+  Q.forEach(e => {
+    h += '<tr><td>' + LAB[e] + '</td><td>' + f(C.sales[e]) + '</td><td>' + f(C.gross[e]) + '</td><td>' + pc(C.gross[e] / C.sales[e]) + '</td><td>' + f(C.adjop[e]) + '</td><td>' + pc(C.adjop[e] / C.sales[e]) + '</td><td>' + f(C.op[e]) + '</td><td>' + f(pri.sales[0][e]) + '</td><td>' + f(pri.sales[1][e]) + '</td><td>' + f(cur.sales[0][e]) + '</td><td>' + f(cur.sales[1][e]) + '</td><td class="l">' + (C.sales_src[e] || '').replace('avtr-', '').replace(/\.htm/g, '') + '</td></tr>';
+  });
+  $('tbl').innerHTML = h + '</tbody>';
+  $('flist').innerHTML = D.links.map(l => '<a href="' + l.url + '">' + l.form + ' for ' + l.period + '</a>').join(', ');
+  $('srcline').textContent = 'Source: SEC 10-Q / 10-K, $M · latest ' + LAB[Q[Q.length - 1]];
+}
+
+function render(){
+  btns($('basis'), [['current', '2026 segments'], ['prior', '2024–25 segments']], () => S.basis, v => { S.basis = v; render(); });
+  btns($('gaapT'), [['adj', 'Adjusted'], ['gaap', '+ GAAP']], () => S.gaap ? 'gaap' : 'adj', v => { S.gaap = v === 'gaap'; render(); });
+  kpis(); segChart(); mixPanel(); marginChart(); regionChart();
+}
+slicers(); render(); insights(); table();
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+</script>
+</body>
+</html>
